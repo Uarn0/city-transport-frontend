@@ -1,0 +1,16 @@
+package com.example.citytransport.screen.state.intent
+
+import com.example.citytransport.data.entities.CardEntity
+
+sealed interface HomeIntent {
+    data class AddCard(val card: CardEntity) : HomeIntent
+    data class DeleteCard(val id: Int) : HomeIntent
+
+    data object AddMoney : HomeIntent
+
+//    data class BuyTicket(val ticketInfo: TicketEntity) : HomeIntent
+
+//    data class
+
+    data object LoadCards : HomeIntent
+}
