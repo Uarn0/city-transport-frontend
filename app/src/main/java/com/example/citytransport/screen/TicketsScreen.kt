@@ -1,13 +1,11 @@
 package com.example.citytransport.screen
 
-import android.widget.RadioButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -19,31 +17,29 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.citytransport.screen.state.TicketState
+import com.example.citytransport.screen.state.intent.TicketIntent
+import com.example.citytransport.viewmodel.TicketViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun TicketScreen(
-
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-    ) {
+fun TicketScreen(viewModel: TicketViewModel = koinViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Column(Modifier
+        .fillMaxWidth()
+        .padding(16.dp)) {
         CardBonusInfo()
-        RadioButtonSingleSelection()
+        RadioButtonSingleSelection(state = state, onIntent = viewModel::onIntent)
     }
 }
 
@@ -68,24 +64,25 @@ fun CardBonusInfo() {
         }
     }
 }
-@Composable
-fun RadioButtonSingleSelection(modifier: Modifier = Modifier) {
-    val radioOptions = listOf("25,00 ₴", "40,00 ₴", "Бонусна поїздка")
-    val (selectedOption, onOptionSelected) = remember { mutableStateOf(radioOptions[0]) }
 
+@Composable
+fun RadioButtonSingleSelection(
+    state: TicketState,
+    onIntent: (TicketIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        radioOptions.forEach { text ->
-            val selected = text == selectedOption
-
+        state.options.forEach { text ->
+            val selected = text == state.selectedOption
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectable(
                         selected = selected,
-                        onClick = { onOptionSelected(text) },
+                        onClick = { onIntent(TicketIntent.SelectOption(text)) },
                         role = Role.RadioButton
                     ),
                 shape = RoundedCornerShape(16.dp),
