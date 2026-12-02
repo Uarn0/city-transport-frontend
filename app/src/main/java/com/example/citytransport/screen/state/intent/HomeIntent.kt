@@ -4,7 +4,7 @@ import com.example.citytransport.data.entities.CardEntity
 
 sealed interface HomeIntent {
     data class AddCard(val card: CardEntity) : HomeIntent
-    data class DeleteCard(val id: Int) : HomeIntent
+    data class DeleteCard(val card: CardEntity) : HomeIntent
 
     data object AddMoney : HomeIntent
 

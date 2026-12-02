@@ -11,9 +11,7 @@ class CardRepository(
 
     suspend fun insert(card: CardEntity) = dao.insert(card)
 
-    suspend fun update(card: CardEntity) = dao.update(card)
+//    suspend fun update(card: CardEntity) = dao.update(card)
 
-    suspend fun deleteById(id: Int) = dao.deleteById(id)
-
-
+    suspend fun deleteCard(card: CardEntity) = dao.delete(card)
 }

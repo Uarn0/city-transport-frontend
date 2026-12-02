@@ -1,10 +1,10 @@
 package com.example.citytransport.data.dao
 
 import androidx.room3.Dao
+import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
-import androidx.room3.Update
 import com.example.citytransport.data.entities.CardEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,9 +17,6 @@ interface CardDao {
     @Query("SELECT * FROM cards")
     fun getAll(): Flow<List<CardEntity>>
 
-    @Update
-    suspend fun update(card: CardEntity)
-
-    @Query("DELETE FROM cards WHERE id = :id")
-    suspend fun deleteById(id: Int)
+    @Delete
+    suspend fun delete(card: CardEntity)
 }

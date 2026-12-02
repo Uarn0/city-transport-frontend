@@ -12,7 +12,9 @@ plugins {
 android {
     namespace = "com.example.citytransport"
     compileSdk {
-        version = release(37)
+        version = release(37){
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
@@ -50,6 +52,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.core.animation)
     implementation(libs.androidx.room3.common)
     implementation(libs.ktor.client.core)

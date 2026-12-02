@@ -1,7 +1,5 @@
 package com.example.citytransport.viewmodel
 
-import android.app.AlertDialog
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.citytransport.data.entities.CardEntity
@@ -10,7 +8,6 @@ import com.example.citytransport.screen.state.HomeState
 import com.example.citytransport.screen.state.intent.HomeIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.count
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -28,12 +25,12 @@ class HomeViewModel(
         when (intent) {
             is HomeIntent.LoadCards -> loadCards()
             is HomeIntent.AddCard -> addCard(intent.card)
-            is HomeIntent.DeleteCard -> deleteCard(intent.id)
-            HomeIntent.AddMoney -> TODO()
+            is HomeIntent.DeleteCard -> deleteCard(intent.card)
+            HomeIntent.AddMoney -> Unit
         }
     }
 
-    fun loadCards() {
+    private fun loadCards() {
         viewModelScope.launch {
             cardRepo.getAll().collect { cards ->
                 _state.update { it.copy(cards = cards) }
@@ -41,21 +38,15 @@ class HomeViewModel(
         }
     }
 
-    fun changeUi(list: List<CardEntity>) : Boolean{
-        return list.count() < 3
-    }
-
-    fun addCard(card: CardEntity){
+    private fun addCard(card: CardEntity){
         viewModelScope.launch {
             cardRepo.insert(card)
         }
     }
 
-    fun deleteCard(id: Int){
+    private fun deleteCard(card: CardEntity){
         viewModelScope.launch {
-            cardRepo.deleteById(id)
+            cardRepo.deleteCard(card)
         }
     }
-
-
 }

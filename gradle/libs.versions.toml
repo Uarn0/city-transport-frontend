@@ -28,6 +28,7 @@ coreAnimation = "1.0.0"
 roomCompiler = "2.8.5"
 roomCommon = "2.8.5"
 room3Common = "3.0.3"
+animation = "1.13.0"
 
 
 [libraries]
@@ -70,6 +71,7 @@ androidx-core-animation = { group = "androidx.core", name = "core-animation", ve
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
 androidx-room-common = { group = "androidx.room", name = "room-common", version.ref = "roomCommon" }
 androidx-room3-common = { group = "androidx.room3", name = "room3-common", version.ref = "room3Common" }
+androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "animation" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
