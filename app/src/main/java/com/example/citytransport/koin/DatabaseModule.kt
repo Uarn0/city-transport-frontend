@@ -3,6 +3,8 @@ package com.example.citytransport.koin
 import androidx.room3.Room
 import com.example.citytransport.data.AppDatabase
 import com.example.citytransport.data.repos.CardRepository
+import com.example.citytransport.data.repos.ProfileRepository
+import com.example.citytransport.data.repos.TicketRepository
 import org.koin.dsl.module
 
 val databaseModule = module {
@@ -10,13 +12,18 @@ val databaseModule = module {
         Room.databaseBuilder(
             context = get(),
             klass = AppDatabase::class.java,
-            name = "compose_sample_database"
+            name = "city_transport.db"
         )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }
 
     single { get<AppDatabase>().cardDao() }
+    single { get<AppDatabase>().ticketDao() }
+    single { get<AppDatabase>().profileDao() }
 
+    single { ProfileRepository(get()) }
     single { CardRepository(get()) }
+    single { TicketRepository(get()) }
+
 }

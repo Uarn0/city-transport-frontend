@@ -246,9 +246,9 @@ fun RadioButtonSingleSelection(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                            option.bonus?.let {
+                            if (option.bonus > 0) {
                                 Spacer(Modifier.width(8.dp))
-                                BonusBadge(it)
+                                BonusBadge("+%.2f Б".format(option.bonus))
                             }
                         }
                         Text(

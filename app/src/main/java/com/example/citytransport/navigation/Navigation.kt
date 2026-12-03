@@ -11,6 +11,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.example.citytransport.screen.HomeScreen
+import com.example.citytransport.screen.ProfileScreen
 import com.example.citytransport.screen.TicketScreen
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -56,7 +57,7 @@ fun NavigationApp(
                     TicketScreen()
                 }
                 entry<Screens.Profile>{
-                    Text("789")
+                    ProfileScreen()
                 }
             }
         )
