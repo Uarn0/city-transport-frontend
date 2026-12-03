@@ -151,7 +151,18 @@ fun CarouselCard(
                 .then(
                     if (isCard) Modifier.combinedClickable(
                         onClick = { if (isEditMode) onExitEditMode() },
-                        onLongClick = { onEnterEditMode() }
+                        onLongClick = { onEnterEditMode() },
+                        onDoubleClick = {
+                            val gradient = cardGradients.random()
+                            viewModel.handleIntent(
+                                HomeIntent.UpdateCard(
+                                    card.copy(
+                                        colorStart = gradient.first.value.toLong(),
+                                        colorEnd = gradient.second.value.toLong()
+                                    )
+                                )
+                            )
+                        }
                     ) else Modifier
                 )
                 .then(

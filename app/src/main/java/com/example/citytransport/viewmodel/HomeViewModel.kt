@@ -26,6 +26,7 @@ class HomeViewModel(
             is HomeIntent.LoadCards -> loadCards()
             is HomeIntent.AddCard -> addCard(intent.card)
             is HomeIntent.DeleteCard -> deleteCard(intent.card)
+            is HomeIntent.UpdateCard -> updateCard(intent.card)
             HomeIntent.AddMoney -> Unit
         }
     }
@@ -43,7 +44,11 @@ class HomeViewModel(
             cardRepo.insert(card)
         }
     }
-
+    private fun updateCard(card: CardEntity) {
+        viewModelScope.launch {
+            cardRepo.update(card)
+        }
+    }
     private fun deleteCard(card: CardEntity){
         viewModelScope.launch {
             cardRepo.deleteCard(card)
