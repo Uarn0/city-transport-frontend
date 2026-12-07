@@ -1,5 +1,6 @@
 package com.example.citytransport.koin
 
+import com.example.citytransport.viewmodel.AuthViewModel
 import com.example.citytransport.viewmodel.HomeViewModel
 import com.example.citytransport.viewmodel.ProfileViewModel
 import com.example.citytransport.viewmodel.TicketViewModel
@@ -10,4 +11,5 @@ val appModule = module {
     viewModelOf(::HomeViewModel)
     viewModelOf(::TicketViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::AuthViewModel)
 }

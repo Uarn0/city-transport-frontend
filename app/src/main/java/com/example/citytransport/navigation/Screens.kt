@@ -13,4 +13,6 @@ sealed interface Screens : NavKey{
     data object Tickets: Screens
     @Serializable
     data object Profile: Screens
+    @Serializable
+    data object Login : Screens
 }

@@ -9,7 +9,6 @@ import com.example.citytransport.screen.state.ProfileState
 import com.example.citytransport.screen.state.intent.ProfileIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch

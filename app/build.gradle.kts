@@ -52,6 +52,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.logging)
+    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.core.animation)
     implementation(libs.androidx.room3.common)
