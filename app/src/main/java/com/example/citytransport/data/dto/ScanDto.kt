@@ -21,6 +21,17 @@ data class TicketVerificationResultDto(
 )
 
 @Serializable
+data class TicketValidationDto(
+    val id: String = "",
+    val ticketId: String? = null,
+    val routeNumber: String? = null,
+    val routeName: String? = null,
+    val scannedAt: String = "",
+    val isSuccess: Boolean = false,
+    val message: String = ""
+)
+
+@Serializable
 data class ShiftDto(
     val id: String = "",
     val routeId: String = "",

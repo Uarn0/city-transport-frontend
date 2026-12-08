@@ -2,10 +2,13 @@ package com.example.citytransport.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.citytransport.data.dvo.TariffDvo
+import com.example.citytransport.data.dvo.TicketDvo
 import com.example.citytransport.data.entities.TicketEntity
 import com.example.citytransport.data.repos.ProfileRepository
 import com.example.citytransport.data.repos.TariffRepository
 import com.example.citytransport.data.repos.TicketRepository
+import com.example.citytransport.ktor.serverMessage
 import com.example.citytransport.screen.state.TicketOption
 import com.example.citytransport.screen.state.TicketState
 import com.example.citytransport.screen.state.intent.TicketIntent
@@ -22,7 +25,15 @@ class TicketViewModel(
     private val _state = MutableStateFlow(TicketState())
     val state = _state.asStateFlow()
 
-    init { handleIntent(TicketIntent.Load) }
+    private var tariffs: List<TariffDvo> = emptyList()
+    private var lastTickets: List<TicketDvo> = emptyList()
+
+    init {
+        viewModelScope.launch {
+            ticketRepo.observeTickets().collect { applyTickets(it) }
+        }
+        handleIntent(TicketIntent.Load)
+    }
 
     fun handleIntent(intent: TicketIntent) {
         when (intent) {
@@ -36,30 +47,40 @@ class TicketViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
-                val tariffs = tariffRepo.getActive()
-                val tickets = ticketRepo.getMyTickets()
-
-                val bonuses = tickets.sumOf { ticket ->
-                    val minutes = tariffs
-                        .find { it.name == ticket.tariffName }
-                        ?.durationMinutes ?: 0
-                    if (minutes >= DAILY_THRESHOLD_MINUTES) BONUS_DAILY else BONUS_SINGLE
-                }
-
+                tariffs = tariffRepo.getActive()
                 _state.update {
                     it.copy(
                         isLoading = false,
                         tariffs = tariffs,
-                        selectedTariffId = it.selectedTariffId ?: tariffs.firstOrNull()?.id,
-                        ticketsCount = tickets.size,
-                        activeCount = tickets.count { t -> t.isActive },
-                        totalSpent = tickets.sumOf { t -> t.price },
-                        bonusBalance = bonuses
+                        selectedTariffId = it.selectedTariffId ?: tariffs.firstOrNull()?.id
                     )
                 }
+                applyTickets(lastTickets)
             } catch (e: Exception) {
-                _state.update { it.copy(isLoading = false, error = e.message) }
+                _state.update {
+                    it.copy(isLoading = false, error = e.serverMessage() ?: "Помилка мережі")
+                }
             }
+
+            ticketRepo.refresh()
+        }
+    }
+
+    private fun applyTickets(tickets: List<TicketDvo>) {
+        lastTickets = tickets
+
+        val bonuses = tickets.sumOf { ticket ->
+            val minutes = tariffs.find { it.name == ticket.tariffName }?.durationMinutes ?: 0
+            if (minutes >= DAILY_THRESHOLD_MINUTES) BONUS_DAILY else BONUS_SINGLE
+        }
+
+        _state.update {
+            it.copy(
+                ticketsCount = tickets.size,
+                activeCount = tickets.count { t -> t.isActive },
+                totalSpent = tickets.sumOf { t -> t.price },
+                bonusBalance = bonuses
+            )
         }
     }
 

@@ -6,21 +6,15 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
 
-@Entity(
-    tableName = "tickets", foreignKeys = [
-        ForeignKey(
-            entity = ProfileEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["profileId"],
-            onDelete = ForeignKey.CASCADE
-        )
-    ],
-    indices = [Index("profileId")]
-)
+@Entity(tableName = "ticket")
 data class TicketEntity(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val profileId: Int,
-    val type: Int,
+    @PrimaryKey val id: String,
+    val userId: String,
+    val tariffName: String,
     val price: Double,
-    val bonus: Double,
+    val routeLabel: String?,
+    val qrPayload: String,
+    val status: Int,
+    val purchasedAt: String,
+    val validUntil: String
 )

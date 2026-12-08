@@ -14,12 +14,7 @@ class AuthViewModel(
     private val authRepo: AuthRepository
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(
-        AuthState(
-            email = authRepo.savedEmail(),
-            password = authRepo.savedPassword()
-        )
-    )
+    private val _state = MutableStateFlow(AuthState())
 
     val state = _state.asStateFlow()
 

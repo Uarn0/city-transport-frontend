@@ -8,5 +8,9 @@ data class ProfileState(
     val items: List<ProfileListItem> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    val loggedOut: Boolean = false
+    val loggedOut: Boolean = false,
+    val scansTotal: Int = 0,
+    val scansSuccess: Int = 0,
+    val scansFailed: Int = 0
+
 )

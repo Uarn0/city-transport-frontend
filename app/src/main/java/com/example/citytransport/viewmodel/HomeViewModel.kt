@@ -24,7 +24,15 @@ class HomeViewModel(
 
     init {
         handleIntent(HomeIntent.LoadCards)
+        viewModelScope.launch {
+            ticketRepo.observeTickets().collect { list ->
+                _state.update { s -> s.copy(activeTicket = list.firstOrNull { it.isActive }) }
+            }
+        }
+
+        refreshBalance()
         refreshTicket()
+
     }
 
     fun refreshBalance() {
@@ -35,12 +43,7 @@ class HomeViewModel(
     }
 
     fun refreshTicket() {
-        viewModelScope.launch {
-            runCatching { ticketRepo.getMyTickets() }
-                .onSuccess { list ->
-                    _state.update { s -> s.copy(activeTicket = list.firstOrNull { it.isActive }) }
-                }
-        }
+        viewModelScope.launch { ticketRepo.refresh() }
     }
 
 

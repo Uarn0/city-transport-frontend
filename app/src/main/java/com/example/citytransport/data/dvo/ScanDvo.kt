@@ -16,3 +16,11 @@ data class ShiftDvo(
     val startedAt: String,
     val isActive: Boolean
 )
+
+data class ScanDvo(
+    val id: String,
+    val routeLabel: String?,
+    val scannedAt: String,
+    val isSuccess: Boolean,
+    val message: String
+)

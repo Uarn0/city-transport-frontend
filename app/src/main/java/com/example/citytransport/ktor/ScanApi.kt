@@ -2,6 +2,7 @@ package com.example.citytransport.ktor
 
 import com.example.citytransport.data.dto.ShiftDto
 import com.example.citytransport.data.dto.StartShiftRequestDto
+import com.example.citytransport.data.dto.TicketValidationDto
 import com.example.citytransport.data.dto.TicketVerificationResultDto
 import com.example.citytransport.data.dto.VerifyTicketRequestDto
 import io.ktor.client.HttpClient
@@ -23,4 +24,7 @@ class ScanApi(private val client: HttpClient) {
 
     suspend fun endShift(): ShiftDto =
         client.post("/api/v1/Shifts/end").body()
+
+    suspend fun myScans(): List<TicketValidationDto> =
+        client.get("/api/Tickets/scans/my").body()
 }

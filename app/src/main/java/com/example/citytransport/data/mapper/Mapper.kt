@@ -1,18 +1,23 @@
 package com.example.citytransport.data.mapper
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.example.citytransport.data.dto.AuthResponseDto
 import com.example.citytransport.data.dto.RouteDto
 import com.example.citytransport.data.dto.ShiftDto
 import com.example.citytransport.data.dto.TariffDto
 import com.example.citytransport.data.dto.TicketDto
+import com.example.citytransport.data.dto.TicketValidationDto
 import com.example.citytransport.data.dto.TicketVerificationResultDto
 import com.example.citytransport.data.dvo.RouteDvo
+import com.example.citytransport.data.dvo.ScanDvo
 import com.example.citytransport.data.dvo.ScanResultDvo
 import com.example.citytransport.data.dvo.ShiftDvo
 import com.example.citytransport.data.dvo.TariffDvo
 import com.example.citytransport.data.dvo.TicketDvo
 import com.example.citytransport.data.dvo.TicketStatus
 import com.example.citytransport.data.dvo.UserDvo
+import com.example.citytransport.data.entities.TicketEntity
 
 fun TariffDto.toDvo() = TariffDvo(
     id = id,
@@ -79,3 +84,56 @@ fun ShiftDto.toDvo() = ShiftDvo(
     startedAt = formatApiDate(startedAt),
     isActive = isActive
 )
+
+fun TicketValidationDto.toDvo() = ScanDvo(
+    id = id,
+    routeLabel = routeNumber?.let { n -> routeName?.let { "№$n · $it" } ?: "№$n" },
+    scannedAt = formatApiDate(scannedAt),
+    isSuccess = isSuccess,
+    message = message.ifBlank {
+        if (isSuccess) "Квиток дійсний" else "Квиток відхилено"
+    }
+)
+
+fun TicketDto.toEntity(userId: String) = TicketEntity(
+    id = id,
+    userId = userId,
+    tariffName = tariffName.ifBlank { "Квиток" },
+    price = price,
+    routeLabel = routeNumber?.let { n -> routeName?.let { "№$n · $it" } ?: "№$n" },
+    qrPayload = qrCodePayload,
+    status = status,
+    purchasedAt = purchasedAt,
+    validUntil = validUntil
+)
+
+private fun utcParser() = java.text.SimpleDateFormat(
+    "yyyy-MM-dd'T'HH:mm:ss",
+    java.util.Locale.US
+).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+
+fun parseApiDate(raw: String): java.util.Date? =
+    runCatching { utcParser().parse(raw.take(19)) }.getOrNull()
+
+fun TicketEntity.toDvo(): TicketDvo {
+    val until = parseApiDate(validUntil)
+    val stillValid = until != null && until.after(java.util.Date())
+
+    return TicketDvo(
+        id = id,
+        tariffName = tariffName,
+        price = price,
+        routeLabel = routeLabel,
+        qrPayload = qrPayload,
+        status = when (status) {
+            1 -> TicketStatus.USED
+            2 -> TicketStatus.EXPIRED
+            0 if !stillValid -> TicketStatus.EXPIRED
+            0 -> TicketStatus.ACTIVE
+            else -> TicketStatus.UNKNOWN
+        },
+        purchasedAt = formatApiDate(purchasedAt),
+        validUntil = formatApiDate(validUntil),
+        isActive = status == 0 && stillValid
+    )
+}

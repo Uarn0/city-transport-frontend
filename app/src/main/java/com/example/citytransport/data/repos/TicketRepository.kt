@@ -1,24 +1,30 @@
 package com.example.citytransport.data.repos
 
-import com.example.citytransport.data.ProfileWithTickets
 import com.example.citytransport.data.dao.TicketDao
 import com.example.citytransport.data.dvo.TicketDvo
-import com.example.citytransport.data.entities.TicketEntity
 import com.example.citytransport.data.mapper.toDvo
+import com.example.citytransport.data.mapper.toEntity
 import com.example.citytransport.ktor.TicketApi
+import com.example.citytransport.ktor.TokenStorage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class TicketRepository(
+    private val api: TicketApi,
     private val dao: TicketDao,
-    private val api: TicketApi
+    private val tokenStorage: TokenStorage
 ) {
-    suspend fun getMyTickets(): List<TicketDvo> =
-        api.getMy().map { it.toDvo() }
+    private fun userId(): String = tokenStorage.currentUser()?.id ?: ""
 
-    fun getProfileWithTickets(profileId: Int): Flow<ProfileWithTickets?> =
-        dao.getProfileWithTickets(profileId)
+    fun observeTickets(): Flow<List<TicketDvo>> =
+        dao.observeForUser(userId()).map { list -> list.map { it.toDvo() } }
 
-    suspend fun insert(ticket: TicketEntity) = dao.insert(ticket)
+    suspend fun refresh(): Boolean = runCatching {
+        val uid = userId()
+        dao.replaceForUser(uid, api.getMy().map { it.toEntity(uid) })
+    }.isSuccess
 
-    suspend fun getTicket(id: String): TicketDvo = api.getById(id).toDvo()
+    suspend fun getTicket(id: String): TicketDvo? =
+        dao.findById(id)?.toDvo()
+            ?: runCatching { api.getById(id).toEntity(userId()).toDvo() }.getOrNull()
 }

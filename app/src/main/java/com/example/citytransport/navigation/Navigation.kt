@@ -8,19 +8,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
-import com.example.citytransport.data.repos.AuthRepository
 import com.example.citytransport.data.domain.AppRole
 import com.example.citytransport.data.domain.roleOf
+import com.example.citytransport.data.repos.AuthRepository
 import com.example.citytransport.screen.AddCardScreen
 import com.example.citytransport.screen.HomeScreen
 import com.example.citytransport.screen.LoginScreen
@@ -30,10 +32,17 @@ import com.example.citytransport.screen.ScannerScreen
 import com.example.citytransport.screen.ShiftScreen
 import com.example.citytransport.screen.TicketInfoScreen
 import com.example.citytransport.screen.TicketScreen
+import io.ktor.client.plugins.ClientRequestException
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.koin.compose.koinInject
+import kotlin.time.Duration.Companion.milliseconds
 
+private data class Session(
+    val id: Int,
+    val start: Screens,
+    val role: AppRole
+)
 
 private fun homeFor(role: AppRole): Screens = when (role) {
     AppRole.CONTROLLER, AppRole.ADMIN -> Screens.Scanner
@@ -43,35 +52,67 @@ private fun homeFor(role: AppRole): Screens = when (role) {
 @Composable
 fun NavigationApp(modifier: Modifier = Modifier) {
     val authRepo: AuthRepository = koinInject()
+    val storeOwner = LocalViewModelStoreOwner.current
 
-    var startScreen by remember { mutableStateOf<Screens?>(null) }
-    var role by remember { mutableStateOf(AppRole.UNKNOWN) }
+    var session by remember { mutableStateOf<Session?>(null) }
 
     LaunchedEffect(Unit) {
-        startScreen = if (authRepo.canAutoLogin()) {
-            try {
-                val user = authRepo.loginWithSaved()
-                role = roleOf(user.role)
-                homeFor(role)
-            } catch (e: Exception) {
-                Screens.Login
-            }
+        session = if (!authRepo.canAutoLogin()) {
+            Session(0, Screens.Login, AppRole.UNKNOWN)
         } else {
-            Screens.Login
+            var result: Session? = null
+
+            repeat(3) { attempt ->
+                if (result != null) return@repeat
+                try {
+                    val user = authRepo.loginWithSaved()
+                    val role = roleOf(user.role)
+                    result = Session(0, homeFor(role), role)
+                } catch (e: ClientRequestException) {
+                    android.util.Log.w("AUTOLOGIN", "rejected: ${e.response.status}")
+                    result = Session(0, Screens.Login, AppRole.UNKNOWN)
+                } catch (e: Exception) {
+                    android.util.Log.w("AUTOLOGIN", "attempt ${attempt + 1} failed: ${e.message}")
+                    kotlinx.coroutines.delay(1500.milliseconds)
+                }
+            }
+
+            result ?: Session(0, Screens.Login, AppRole.UNKNOWN)
         }
     }
 
-    val resolved = startScreen
-    if (resolved == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+    val current = session
+    if (current == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
         return
     }
 
+    val switchSession: (Screens, AppRole) -> Unit = { start, role ->
+        storeOwner?.viewModelStore?.clear()
+        session = Session(current.id + 1, start, role)
+    }
+
+    key(current.id) {
+        AppContent(
+            modifier = modifier,
+            start = current.start,
+            role = current.role,
+            authRepo = authRepo,
+            onSwitchSession = switchSession
+        )
+    }
+}
+
+@Composable
+private fun AppContent(
+    modifier: Modifier,
+    start: Screens,
+    role: AppRole,
+    authRepo: AuthRepository,
+    onSwitchSession: (Screens, AppRole) -> Unit
+) {
     val backStack = rememberNavBackStack(
         configuration = SavedStateConfiguration {
             serializersModule = SerializersModule {
@@ -88,7 +129,7 @@ fun NavigationApp(modifier: Modifier = Modifier) {
                 }
             }
         },
-        resolved
+        start
     )
 
     val currentScreen = backStack.lastOrNull()
@@ -97,6 +138,7 @@ fun NavigationApp(modifier: Modifier = Modifier) {
             currentScreen !is Screens.Purchase
 
     Scaffold(
+        modifier = modifier,
         bottomBar = {
             if (showBottomBar) {
                 NavBar(
@@ -119,14 +161,11 @@ fun NavigationApp(modifier: Modifier = Modifier) {
                 entry<Screens.Login> {
                     LoginScreen(
                         onLoggedIn = {
-                            role = roleOf(authRepo.currentUser()?.role ?: "")
-                            backStack.clear()
-                            backStack.add(homeFor(role))
+                            val newRole = roleOf(authRepo.currentUser()?.role ?: "")
+                            onSwitchSession(homeFor(newRole), newRole)
                         }
                     )
                 }
-
-                // --- пасажир ---
 
                 entry<Screens.Main> {
                     HomeScreen(
@@ -151,25 +190,13 @@ fun NavigationApp(modifier: Modifier = Modifier) {
                     AddCardScreen(onDone = { backStack.removeLastOrNull() })
                 }
 
-                // --- контролер ---
+                entry<Screens.Scanner> { ScannerScreen() }
 
-                entry<Screens.Scanner> {
-                    ScannerScreen()
-                }
-
-                entry<Screens.Shift> {
-                    ShiftScreen()
-                }
-
-                // --- спільне ---
+                entry<Screens.Shift> { ShiftScreen() }
 
                 entry<Screens.Profile> {
                     ProfileScreen(
-                        onLoggedOut = {
-                            role = AppRole.UNKNOWN
-                            backStack.clear()
-                            backStack.add(Screens.Login)
-                        },
+                        onLoggedOut = { onSwitchSession(Screens.Login, AppRole.UNKNOWN) },
                         onOpenTicket = { id -> backStack.add(Screens.TicketInfo(id)) }
                     )
                 }

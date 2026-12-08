@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,11 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.citytransport.data.ProfileListItem
+import com.example.citytransport.data.domain.AppRole
+import com.example.citytransport.data.domain.roleOf
+import com.example.citytransport.data.dvo.ScanDvo
 import com.example.citytransport.data.dvo.TicketDvo
 import com.example.citytransport.data.dvo.UserDvo
 import com.example.citytransport.data.entities.CardEntity
 import com.example.citytransport.screen.components.StatusBadge
 import com.example.citytransport.screen.state.intent.ProfileIntent
+import com.example.citytransport.ui.theme.AccentGreen
 import com.example.citytransport.ui.theme.ShapeLarge
 import com.example.citytransport.ui.theme.cardProfileGradients
 import com.example.citytransport.ui.theme.profilePictureGradients
@@ -89,16 +94,22 @@ fun ProfileScreen(
                 onLogoutClick = { showLogoutDialog = true }
             )
         }
+        val role = roleOf(state.user?.role ?: "")
 
         item {
+
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StatCard("Картки", cardsCount, Modifier.weight(1f))
-                StatCard("Квитки", ticketsCount, Modifier.weight(1f))
+                if (role == AppRole.PASSENGER) {
+                    StatCard("Картки", cardsCount, Modifier.weight(1f))
+                    StatCard("Квитки", ticketsCount, Modifier.weight(1f))
+                } else {
+                    StatCard("Сканувань", state.scansTotal, Modifier.weight(1f))
+                    StatCard("Дійсних", state.scansSuccess, Modifier.weight(1f), accent = AccentGreen)
+                    StatCard("Відхилено", state.scansFailed, Modifier.weight(1f), accent = Color(0xFFC0392B))
+                }
             }
         }
 
@@ -112,10 +123,9 @@ fun ProfileScreen(
                 )
             }
         }
-
         item {
             Text(
-                "Мої дані",
+                text = if (role == AppRole.PASSENGER) "Мої дані" else "Історія сканувань",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
@@ -136,6 +146,7 @@ fun ProfileScreen(
                     when (item) {
                         is ProfileListItem.Card -> "card_${item.card.id}"
                         is ProfileListItem.Ticket -> "ticket_${item.ticket.id}"
+                        is ProfileListItem.Scan -> "scan_${item.scan.id}"
                     }
                 }
             ) { item ->
@@ -146,6 +157,7 @@ fun ProfileScreen(
                             ticket = item.ticket,
                             onClick = { onOpenTicket(item.ticket.id) }
                         )
+                        is ProfileListItem.Scan -> ScanHistoryRow(item.scan)
                     }
                 }
             }
@@ -167,6 +179,39 @@ fun ProfileScreen(
                 TextButton(onClick = { showLogoutDialog = false }) { Text("Скасувати") }
             }
         )
+    }
+}
+
+@Composable
+fun ScanHistoryRow(scan: ScanDvo, modifier: Modifier = Modifier) {
+    val accent = if (scan.isSuccess) AccentGreen else Color(0xFFC0392B)
+
+    Card(modifier = modifier.fillMaxWidth(), shape = ShapeLarge) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(4.dp, 40.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(accent)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(scan.message, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = scan.routeLabel ?: "Без маршруту",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+            }
+            Text(
+                text = scan.scannedAt,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Gray
+            )
+        }
     }
 }
 
@@ -273,23 +318,39 @@ private fun roleLabel(role: String) = when (role.lowercase()) {
 }
 
 @Composable
-private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
+private fun StatCard(
+    label: String,
+    value: Int,
+    modifier: Modifier = Modifier,
+    accent: Color? = null
+) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp)
+        shape = ShapeLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = accent?.copy(alpha = 0.12f)
+                ?: MaterialTheme.colorScheme.surfaceVariant
+        )
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("$value", style = MaterialTheme.typography.headlineSmall)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(
+                text = "$value",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = accent ?: MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = accent ?: Color.Gray,
+                maxLines = 1
+            )
         }
     }
 }
-
 @Composable
 fun CardListRow(card: CardEntity, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
