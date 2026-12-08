@@ -45,10 +45,15 @@ fun ScannerScreen(viewModel: ScannerViewModel = koinViewModel()) {
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadShift()
-        if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    LaunchedEffect(Unit) { viewModel.loadShift() }
+
+    LaunchedEffect(state.shift, hasPermission) {
+        if (state.shift != null && !hasPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
+
+    val hasShift = state.shift != null
 
     Column(
         modifier = Modifier
@@ -63,7 +68,10 @@ fun ScannerScreen(viewModel: ScannerViewModel = koinViewModel()) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Перевірка квитків", style = MaterialTheme.typography.headlineSmall)
-            IconButton(onClick = { useFrontCamera = !useFrontCamera }) {
+            IconButton(
+                onClick = { useFrontCamera = !useFrontCamera },
+                enabled = hasShift
+            ) {
                 Icon(Icons.Default.Cameraswitch, contentDescription = "Змінити камеру")
             }
         }
@@ -74,17 +82,18 @@ fun ScannerScreen(viewModel: ScannerViewModel = koinViewModel()) {
             text = state.shift?.let { "Зміна: ${it.routeLabel} · ${it.vehicleNumber}" }
                 ?: "Зміна не відкрита",
             style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray
+            color = if (hasShift) Color.Gray else MaterialTheme.colorScheme.error
         )
 
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            text = "Відскануйте QR-код квитка",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(Modifier.height(8.dp))
+        if (hasShift) {
+            Text(
+                text = "Відскануйте QR-код квитка",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(8.dp))
+        }
 
         Box(
             modifier = Modifier
@@ -93,22 +102,38 @@ fun ScannerScreen(viewModel: ScannerViewModel = koinViewModel()) {
                 .clip(ShapeLarge),
             contentAlignment = Alignment.Center
         ) {
+            when {
+                !hasShift -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Text("Зміну не відкрито", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Перейдіть на вкладку «Зміна» і відкрийте робочу зміну, " +
+                                "щоб сканувати квитки",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
-        if (hasPermission) {
-                BarcodeScannerView(
-                    useFrontCamera = useFrontCamera,
-                    paused = state.isChecking || state.result != null,
-                    onScanned = { payload -> viewModel.verify(payload) },
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                !hasPermission -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text("Потрібен доступ до камери", textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                         Text("Дозволити")
                     }
                 }
+
+                else -> BarcodeScannerView(
+                    useFrontCamera = useFrontCamera,
+                    paused = state.isChecking || state.result != null,
+                    onScanned = { payload -> viewModel.verify(payload) },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 
@@ -127,7 +152,10 @@ fun ScannerScreen(viewModel: ScannerViewModel = koinViewModel()) {
                 ) { Text("Сканувати наступний") }
             }
 
-            state.error != null -> Text(state.error!!, color = MaterialTheme.colorScheme.error)
+            state.error != null -> Text(
+                text = state.error!!,
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }

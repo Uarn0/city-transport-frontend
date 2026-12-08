@@ -11,6 +11,7 @@ import com.example.citytransport.data.dto.TicketValidationDto
 import com.example.citytransport.data.dto.TicketVerificationResultDto
 import com.example.citytransport.data.dvo.RouteDvo
 import com.example.citytransport.data.dvo.ScanDvo
+import com.example.citytransport.data.dvo.ScanReason
 import com.example.citytransport.data.dvo.ScanResultDvo
 import com.example.citytransport.data.dvo.ShiftDvo
 import com.example.citytransport.data.dvo.TariffDvo
@@ -82,14 +83,28 @@ fun ShiftDto.toDvo() = ShiftDvo(
     routeLabel = "№$routeNumber · $routeName",
     vehicleNumber = vehicleNumber,
     startedAt = formatApiDate(startedAt),
+    endedAt = endedAt?.let { formatApiDate(it) },
     isActive = isActive
 )
 
+private fun classifyScan(isSuccess: Boolean, message: String): ScanReason = when {
+    isSuccess -> ScanReason.VALID
+    message.contains("вже був використаний", ignoreCase = true) -> ScanReason.ALREADY_USED
+    message.contains("Термін дії", ignoreCase = true) -> ScanReason.EXPIRED
+    message.contains("підроблений", ignoreCase = true) -> ScanReason.INVALID_CODE
+    message.contains("Некоректний ідентифікатор", ignoreCase = true) -> ScanReason.INVALID_CODE
+    message.contains("не знайдено", ignoreCase = true) -> ScanReason.INVALID_CODE
+    else -> ScanReason.OTHER
+}
+
 fun TicketValidationDto.toDvo() = ScanDvo(
     id = id,
+    shiftId = shiftId,
     routeLabel = routeNumber?.let { n -> routeName?.let { "№$n · $it" } ?: "№$n" },
     scannedAt = formatApiDate(scannedAt),
+    scannedAtRaw = scannedAt,
     isSuccess = isSuccess,
+    reason = classifyScan(isSuccess, message),
     message = message.ifBlank {
         if (isSuccess) "Квиток дійсний" else "Квиток відхилено"
     }

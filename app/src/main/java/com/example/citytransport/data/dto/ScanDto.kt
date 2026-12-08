@@ -24,6 +24,7 @@ data class TicketVerificationResultDto(
 data class TicketValidationDto(
     val id: String = "",
     val ticketId: String? = null,
+    val shiftId: String? = null,
     val routeNumber: String? = null,
     val routeName: String? = null,
     val scannedAt: String = "",

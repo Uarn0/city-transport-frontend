@@ -12,7 +12,7 @@ val databaseModule = module {
         Room.databaseBuilder(
             context = get(),
             klass = AppDatabase::class.java,
-            name = "city_transport2.db"
+            name = "city_transport3.db"
         )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
@@ -21,6 +21,7 @@ val databaseModule = module {
     single { get<AppDatabase>().cardDao() }
     single { get<AppDatabase>().ticketDao() }
     single { get<AppDatabase>().profileDao() }
+    single { get<AppDatabase>().shiftDao() }
 
     single { ProfileRepository(get()) }
     single { CardRepository(get()) }

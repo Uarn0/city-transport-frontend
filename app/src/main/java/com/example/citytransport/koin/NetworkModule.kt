@@ -36,5 +36,5 @@ val networkModule = module {
     single { BalanceRepository(get()) }
 
     single { ScanApi(get()) }
-    single { ScanRepository(get()) }
+    single { ScanRepository(get(),get(),get()) }
 }

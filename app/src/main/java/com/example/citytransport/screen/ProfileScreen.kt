@@ -52,6 +52,7 @@ import com.example.citytransport.data.ProfileListItem
 import com.example.citytransport.data.domain.AppRole
 import com.example.citytransport.data.domain.roleOf
 import com.example.citytransport.data.dvo.ScanDvo
+import com.example.citytransport.data.dvo.ScanReason
 import com.example.citytransport.data.dvo.TicketDvo
 import com.example.citytransport.data.dvo.UserDvo
 import com.example.citytransport.data.entities.CardEntity
@@ -147,6 +148,7 @@ fun ProfileScreen(
                         is ProfileListItem.Card -> "card_${item.card.id}"
                         is ProfileListItem.Ticket -> "ticket_${item.ticket.id}"
                         is ProfileListItem.Scan -> "scan_${item.scan.id}"
+                        is ProfileListItem.ShiftHeader -> "shift_${item.id}"
                     }
                 }
             ) { item ->
@@ -158,6 +160,7 @@ fun ProfileScreen(
                             onClick = { onOpenTicket(item.ticket.id) }
                         )
                         is ProfileListItem.Scan -> ScanHistoryRow(item.scan)
+                        is ProfileListItem.ShiftHeader -> ShiftHeaderRow(item)
                     }
                 }
             }
@@ -181,7 +184,53 @@ fun ProfileScreen(
         )
     }
 }
+private fun reasonLabel(reason: ScanReason): String = when (reason) {
+    ScanReason.VALID -> "Дійсних"
+    ScanReason.ALREADY_USED -> "Повторних"
+    ScanReason.EXPIRED -> "Прострочених"
+    ScanReason.INVALID_CODE -> "Недійсний код"
+    ScanReason.OTHER -> "Інші"
+}
 
+private fun reasonColor(reason: ScanReason): Color = when (reason) {
+    ScanReason.VALID -> AccentGreen
+    ScanReason.ALREADY_USED -> Color(0xFFD68910)
+    ScanReason.EXPIRED -> Color(0xFFC0392B)
+    ScanReason.INVALID_CODE -> Color(0xFF8E44AD)
+    ScanReason.OTHER -> Color.Gray
+}
+
+
+@Composable
+fun ShiftHeaderRow(item: ProfileListItem.ShiftHeader, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
+        Text(item.title, style = MaterialTheme.typography.titleSmall)
+
+        if (item.subtitle.isNotBlank()) {
+            Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            text = "Усього ${item.total}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.Gray
+        )
+
+        Spacer(Modifier.height(2.dp))
+
+        ScanReason.entries
+            .filter { (item.byReason[it] ?: 0) > 0 }
+            .forEach { reason ->
+                Text(
+                    text = "${reasonLabel(reason)} — ${item.byReason[reason]}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = reasonColor(reason)
+                )
+            }
+    }
+}
 @Composable
 fun ScanHistoryRow(scan: ScanDvo, modifier: Modifier = Modifier) {
     val accent = if (scan.isSuccess) AccentGreen else Color(0xFFC0392B)

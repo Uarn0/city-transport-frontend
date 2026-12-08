@@ -31,7 +31,8 @@ class ProfileViewModel(
     val state = _state.asStateFlow()
 
     private val remoteTickets = MutableStateFlow<List<TicketDvo>>(emptyList())
-    private val remoteScans = MutableStateFlow<List<ScanDvo>>(emptyList())
+
+    private val scanItems = MutableStateFlow<List<ProfileListItem>>(emptyList())
     private val currentRole = MutableStateFlow(AppRole.UNKNOWN)
 
     private val role = roleOf(authRepo.currentUser()?.role ?: "")
@@ -58,21 +59,47 @@ class ProfileViewModel(
             combine(
                 cardRepo.getAll(),
                 remoteTickets,
-                remoteScans,
+                scanItems,
                 currentRole
-            ) { cards, tickets, scans, role ->
+            ) { cards, tickets, scanBlocks, role ->
                 val isStaff = role == AppRole.CONTROLLER || role == AppRole.ADMIN
                 val visibleCards = if (isStaff) emptyList() else cards
 
                 visibleCards.map { ProfileListItem.Card(it) } +
                         tickets.map { ProfileListItem.Ticket(it) } +
-                        scans.map { ProfileListItem.Scan(it) }
-            }.collect { items ->
-                _state.update { it.copy(items = items) }
-            }
+                        scanBlocks
+            }.collect { items -> _state.update { it.copy(items = items) } }
         }
     }
+    private suspend fun buildScanItems(scans: List<ScanDvo>): List<ProfileListItem> {
+        val shifts = scanRepo.cachedShifts()
 
+        return scans
+            .groupBy { it.shiftId }
+            .entries
+            .sortedByDescending { [_, list] -> list.maxOfOrNull { it.scannedAtRaw } ?: "" }
+            .flatMap { [shiftId, list] ->
+                val shift = shiftId?.let { shifts[it] }
+
+                val period = when {
+                    shift == null -> ""
+                    shift.endedAt != null -> "${shift.startedAt} – ${shift.endedAt}"
+                    else -> "з ${shift.startedAt}"
+                }
+
+                val header = ProfileListItem.ShiftHeader(
+                    id = shiftId ?: "none",
+                    title = shift?.routeLabel ?: "Поза зміною",
+                    subtitle = shift?.let { "${it.vehicleNumber} · $period" } ?: "",
+                    total = list.size,
+                    byReason = list.groupingBy { it.reason }.eachCount()
+                )
+
+                listOf(header) + list
+                    .sortedByDescending { it.scannedAtRaw }
+                    .map { ProfileListItem.Scan(it) }
+            }
+    }
     private fun refreshTickets() {
         viewModelScope.launch {
             val user = authRepo.currentUser()
@@ -84,7 +111,8 @@ class ProfileViewModel(
             if (role == AppRole.CONTROLLER || role == AppRole.ADMIN) {
                 remoteTickets.value = emptyList()
                 val scans = scanRepo.myScans()
-                remoteScans.value = scans
+                scanItems.value = buildScanItems(scans)
+
                 _state.update {
                     it.copy(
                         isLoading = false,

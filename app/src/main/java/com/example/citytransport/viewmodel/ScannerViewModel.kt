@@ -23,15 +23,16 @@ class ScannerViewModel(private val repo: ScanRepository) : ViewModel() {
     }
 
     fun verify(payload: String) {
+        val shift = _state.value.shift
+        if (shift == null) {
+            _state.update { it.copy(error = "Спочатку відкрийте зміну") }
+            return
+        }
+
         viewModelScope.launch {
             _state.update { it.copy(isChecking = true, error = null, result = null) }
             try {
-                val shift = _state.value.shift
-                val result = repo.verify(
-                    payload = payload,
-                    routeId = shift?.routeId,
-                    shiftId = shift?.id
-                )
+                val result = repo.verify(payload, shift.routeId, shift.id)
                 _state.update { it.copy(isChecking = false, result = result) }
             } catch (e: Exception) {
                 _state.update {
