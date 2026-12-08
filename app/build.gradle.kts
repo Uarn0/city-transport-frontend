@@ -45,6 +45,7 @@ android {
         compose = true
     }
 
+    //noinspection WrongGradleMethod
     room3 {
         schemaDirectory("$projectDir/schemas")
     }
@@ -52,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.zxing.embedded)
     implementation(libs.zxing.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.logging)

@@ -8,6 +8,7 @@ import com.example.citytransport.data.repos.CardRepository
 import com.example.citytransport.data.repos.PurchaseRepository
 import com.example.citytransport.data.repos.RouteRepository
 import com.example.citytransport.data.repos.TariffRepository
+import com.example.citytransport.ktor.serverMessage
 import com.example.citytransport.screen.state.PurchaseState
 import com.example.citytransport.screen.state.intent.PurchaseIntent
 import io.ktor.client.call.body
@@ -97,13 +98,7 @@ class PurchaseViewModel(
                 purchaseRepo.buy(tariffId, s.selectedRouteId)
                 _state.update { it.copy(isBuying = false, purchased = true) }
             } catch (e: Exception) {
-                val serverMessage = (e as? ClientRequestException)
-                    ?.let { runCatching { it.response.body<ApiErrorDto>() }.getOrNull() }
-                    ?.run { message ?: detail ?: title }
-
-                _state.update {
-                    it.copy(isBuying = false, error = serverMessage ?: "Помилка мережі")
-                }
+                _state.update { it.copy(error = e.serverMessage() ?: "Помилка мережі") }
             }
         }
     }

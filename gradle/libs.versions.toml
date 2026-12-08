@@ -33,8 +33,10 @@ room3Common = "3.0.3"
 animation = "1.13.1"
 
 zxing = "3.5.4"
+zxingEmbedded = "4.3.0"
 
 [libraries]
+zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }

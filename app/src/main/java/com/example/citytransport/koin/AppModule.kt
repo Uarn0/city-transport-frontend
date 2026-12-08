@@ -5,6 +5,8 @@ import com.example.citytransport.viewmodel.AuthViewModel
 import com.example.citytransport.viewmodel.HomeViewModel
 import com.example.citytransport.viewmodel.ProfileViewModel
 import com.example.citytransport.viewmodel.PurchaseViewModel
+import com.example.citytransport.viewmodel.ScannerViewModel
+import com.example.citytransport.viewmodel.ShiftViewModel
 import com.example.citytransport.viewmodel.TicketInfoViewModel
 import com.example.citytransport.viewmodel.TicketViewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -18,4 +20,6 @@ val appModule = module {
     viewModelOf(::PurchaseViewModel)
     viewModelOf(::AddCardViewModel)
     viewModelOf(::TicketInfoViewModel)
+    viewModelOf(::ScannerViewModel)
+    viewModelOf(::ShiftViewModel)
 }

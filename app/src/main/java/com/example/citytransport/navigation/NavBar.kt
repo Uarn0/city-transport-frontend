@@ -8,31 +8,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
 
-
 @Composable
 fun NavBar(
+    items: List<AppDestinations>,
     selectedKey: NavKey?,
     onSelectedKey: (NavKey) -> Unit,
-    modifier: Modifier = Modifier
-){
-    BottomAppBar(
-        modifier = modifier
-    ) {
-        AppDestinations.entries.forEach { data ->
+    modifier: Modifier = Modifier,
+) {
+    BottomAppBar(modifier = modifier) {
+        items.forEach { data ->
             NavigationBarItem(
                 selected = data.screen == selectedKey,
-                onClick = {
-                    onSelectedKey(data.screen)
-                },
+                onClick = { onSelectedKey(data.screen) },
                 icon = {
                     Icon(
                         imageVector = data.icon,
-                        contentDescription = null
+                        contentDescription = data.label
                     )
                 },
-                label = {
-                    Text(data.label)
-                }
+                label = { Text(data.label) }
             )
         }
     }

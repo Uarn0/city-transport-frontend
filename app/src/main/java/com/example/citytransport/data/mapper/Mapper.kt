@@ -2,9 +2,13 @@ package com.example.citytransport.data.mapper
 
 import com.example.citytransport.data.dto.AuthResponseDto
 import com.example.citytransport.data.dto.RouteDto
+import com.example.citytransport.data.dto.ShiftDto
 import com.example.citytransport.data.dto.TariffDto
 import com.example.citytransport.data.dto.TicketDto
+import com.example.citytransport.data.dto.TicketVerificationResultDto
 import com.example.citytransport.data.dvo.RouteDvo
+import com.example.citytransport.data.dvo.ScanResultDvo
+import com.example.citytransport.data.dvo.ShiftDvo
 import com.example.citytransport.data.dvo.TariffDvo
 import com.example.citytransport.data.dvo.TicketDvo
 import com.example.citytransport.data.dvo.TicketStatus
@@ -55,4 +59,23 @@ fun RouteDto.toDvo() = RouteDvo(
     number = number,
     name = name,
     durationMinutes = estimatedDurationMinutes
+)
+
+fun TicketVerificationResultDto.toDvo() = ScanResultDvo(
+    isValid = isValid,
+    message = message.ifBlank {
+        if (isValid) "Квиток дійсний" else "Квиток недійсний"
+    },
+    tariffName = tariffName,
+    routeNumber = routeNumber,
+    validUntil = validUntil?.let { formatApiDate(it) }
+)
+
+fun ShiftDto.toDvo() = ShiftDvo(
+    id = id,
+    routeId = routeId,
+    routeLabel = "№$routeNumber · $routeName",
+    vehicleNumber = vehicleNumber,
+    startedAt = formatApiDate(startedAt),
+    isActive = isActive
 )

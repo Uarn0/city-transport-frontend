@@ -13,4 +13,6 @@ sealed interface Screens : NavKey {
     @Serializable data object AddCard : Screens
     @Serializable data class Purchase(val tariffId: String) : Screens
     @Serializable data class TicketInfo(val ticketId: String) : Screens
+    @Serializable data object Scanner : Screens
+    @Serializable data object Shift : Screens
 }
