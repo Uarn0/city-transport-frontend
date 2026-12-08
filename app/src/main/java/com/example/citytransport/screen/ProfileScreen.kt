@@ -1,29 +1,34 @@
 package com.example.citytransport.screen
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,106 +36,272 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RadialGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.citytransport.data.ProfileListItem
+import com.example.citytransport.data.dvo.TicketDvo
+import com.example.citytransport.data.dvo.UserDvo
 import com.example.citytransport.data.entities.CardEntity
-import com.example.citytransport.data.entities.TicketEntity
+import com.example.citytransport.screen.components.StatusBadge
+import com.example.citytransport.screen.state.intent.ProfileIntent
+import com.example.citytransport.ui.theme.ShapeLarge
+import com.example.citytransport.ui.theme.cardProfileGradients
+import com.example.citytransport.ui.theme.profilePictureGradients
 import com.example.citytransport.viewmodel.ProfileViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun ProfileScreen(
+    onLoggedOut: () -> Unit,
+    onOpenTicket: (String) -> Unit,
     viewModel: ProfileViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.handleIntent(ProfileIntent.Refresh)
+    }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        label = "arrow"
-    )
+    LaunchedEffect(state.loggedOut) {
+        if (state.loggedOut) onLoggedOut()
+    }
+
+    val cardsCount = state.items.count { it is ProfileListItem.Card }
+    val ticketsCount = state.items.count { it is ProfileListItem.Ticket }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("Профіль", style = MaterialTheme.typography.titleLarge)
+            ProfileHeader(
+                user = state.user,
+                onLogoutClick = { showLogoutDialog = true }
+            )
         }
 
         item {
-            Button(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Мої квитки (${state.items.size})")
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.rotate(arrowRotation)
+                StatCard("Картки", cardsCount, Modifier.weight(1f))
+                StatCard("Квитки", ticketsCount, Modifier.weight(1f))
+            }
+        }
+
+        state.error?.let { message ->
+            item {
+                Text(
+                    "Не вдалося завантажити: $message",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }
 
-        if (expanded) {
-            if (state.items.isEmpty()) {
-                item {
-                    Text("Квитків поки немає", color = Color.Gray)
-                }
-            } else {
-                items(
-                    items = state.items,
-                    key = { item ->
-                        when (item) {
-                            is ProfileListItem.Card -> "card_${item.card.id}"
-                            is ProfileListItem.Ticket -> "ticket_${item.ticket.id}"
-                        }
+        item {
+            Text(
+                "Мої дані",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
+        }
+
+        if (state.items.isEmpty()) {
+            item {
+                Text(
+                    "Поки порожньо",
+                    color = Color.Gray,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        } else {
+            items(
+                items = state.items,
+                key = { item ->
+                    when (item) {
+                        is ProfileListItem.Card -> "card_${item.card.id}"
+                        is ProfileListItem.Ticket -> "ticket_${item.ticket.id}"
                     }
-                ) { item ->
+                }
+            ) { item ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     when (item) {
                         is ProfileListItem.Card -> CardListRow(item.card)
-                        is ProfileListItem.Ticket -> TicketRow(item.ticket)
+                        is ProfileListItem.Ticket -> TicketRow(
+                            ticket = item.ticket,
+                            onClick = { onOpenTicket(item.ticket.id) }
+                        )
                     }
                 }
+            }
+        }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Вийти з акаунта?") },
+            text = { Text("Логін і пароль збережуться, щоб увійти швидше.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLogoutDialog = false
+                    viewModel.handleIntent(ProfileIntent.Logout)
+                }) { Text("Вийти", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) { Text("Скасувати") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProfileHeader(user: UserDvo?, onLogoutClick: () -> Unit) {
+
+    val paletteIndex = remember { cardProfileGradients.indices.random() }
+    val cardColors = cardProfileGradients[paletteIndex]
+    val avatarColors = profilePictureGradients[paletteIndex]
+
+    val headerBrush = remember(cardColors) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader = RadialGradientShader(
+                colors = listOf(
+                    cardColors.first,
+                    cardColors.first,
+                    cardColors.second
+                ),
+                colorStops = listOf(0f, 0.40f, 1f),
+                center = Offset(size.width / 2f, size.height * 0.30f),
+                radius = size.width * 0.80f
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(headerBrush)
+    ) {
+
+        IconButton(
+            onClick = onLogoutClick,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Logout,
+                contentDescription = "Вийти",
+                tint = Color.White.copy(alpha = 0.85f)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(avatarColors.first, avatarColors.second)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = user?.fullName?.firstOrNull()?.uppercase() ?: "?",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = user?.fullName ?: "Гість",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = user?.email ?: "—",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            if (user != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = roleLabel(user.role),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.2f))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
             }
         }
     }
 }
 
+private fun roleLabel(role: String) = when (role.lowercase()) {
+    "passenger", "user" -> "Пасажир"
+    "controller", "driver", "inspector" -> "Контролер"
+    "admin", "carrier" -> "Адміністратор"
+    else -> role
+}
+
 @Composable
-fun TicketRow(ticket: TicketEntity, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column {
-                Text("Квиток", style = MaterialTheme.typography.bodyLarge)
-                Text("%.2f ₴".format(ticket.price),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            }
-            Text("+%.2f Б".format(ticket.bonus), color = Color.Gray)
+            Text("$value", style = MaterialTheme.typography.headlineSmall)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }
 }
+
 @Composable
 fun CardListRow(card: CardEntity, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp, 28.dp)
+                    .size(44.dp, 30.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(
                         Brush.horizontalGradient(
@@ -144,8 +315,50 @@ fun CardListRow(card: CardEntity, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(12.dp))
             Column {
                 Text("Транспортна картка", style = MaterialTheme.typography.bodyLarge)
-                Text("**** ${card.number} · ${card.month}/${card.year}",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(
+                    "**** ${card.number} · ${card.month}/${card.year}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TicketRow(
+    ticket: TicketDvo,
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = ShapeLarge
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(ticket.tariffName, style = MaterialTheme.typography.bodyLarge)
+                ticket.routeLabel?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+                Text(
+                    "Діє до ${ticket.validUntil}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("%.2f ₴".format(ticket.price))
+                Spacer(Modifier.height(4.dp))
+                StatusBadge(ticket.status)
             }
         }
     }

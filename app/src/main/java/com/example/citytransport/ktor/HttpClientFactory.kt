@@ -13,18 +13,15 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
 fun createHttpClient(tokenStorage: TokenStorage): HttpClient = HttpClient(OkHttp) {
-
+    expectSuccess = true
     install(ContentNegotiation) {
         json(Json {
             ignoreUnknownKeys = true
             isLenient = true
+            encodeDefaults = true
         })
     }
-
-    install(Logging) {
-        level = LogLevel.BODY
-    }
-
+    install(Logging) { level = LogLevel.BODY }
     defaultRequest {
         url(ApiConfig.BASE_URL)
         contentType(ContentType.Application.Json)

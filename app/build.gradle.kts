@@ -52,6 +52,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.zxing.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.logging)
     implementation(libs.androidx.datastore.preferences)

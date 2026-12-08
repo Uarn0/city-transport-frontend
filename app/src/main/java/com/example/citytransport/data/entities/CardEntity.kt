@@ -11,5 +11,6 @@ data class CardEntity(
     val month: Int,
     val year: Int,
     val colorStart: Long,
-    val colorEnd: Long
+    val colorEnd: Long,
+    val balance: Double = 0.0
 )

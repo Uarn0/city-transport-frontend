@@ -32,9 +32,10 @@ roomCommon = "2.8.5"
 room3Common = "3.0.3"
 animation = "1.13.1"
 
+zxing = "3.5.4"
 
 [libraries]
-
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

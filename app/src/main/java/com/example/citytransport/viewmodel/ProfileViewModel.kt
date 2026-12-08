@@ -3,6 +3,8 @@ package com.example.citytransport.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.citytransport.data.ProfileListItem
+import com.example.citytransport.data.dvo.TicketDvo
+import com.example.citytransport.data.repos.AuthRepository
 import com.example.citytransport.data.repos.CardRepository
 import com.example.citytransport.data.repos.TicketRepository
 import com.example.citytransport.screen.state.ProfileState
@@ -15,30 +17,32 @@ import kotlinx.coroutines.launch
 
 class ProfileViewModel(
     private val ticketRepo: TicketRepository,
-    private val cardRepo: CardRepository
+    private val cardRepo: CardRepository,
+    private val authRepo: AuthRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileState())
     val state = _state.asStateFlow()
 
+    private val remoteTickets = MutableStateFlow<List<TicketDvo>>(emptyList())
+
     init {
-        handleIntent(ProfileIntent.LoadData)
+        _state.update { it.copy(user = authRepo.currentUser()) }
+        observeData()
+        handleIntent(ProfileIntent.Refresh)
     }
 
     fun handleIntent(intent: ProfileIntent) {
         when (intent) {
-            is ProfileIntent.LoadData -> loadData()
+            ProfileIntent.Refresh -> refreshTickets()
+            ProfileIntent.Logout -> logout()
+            ProfileIntent.LoadData -> Unit
         }
     }
 
-    private fun loadData() {
+    private fun observeData() {
         viewModelScope.launch {
-            combine(
-                cardRepo.getAll(),
-                ticketRepo.getProfileWithTickets(_state.value.profileId)
-            ) { cards, profileWithTickets ->
-                val tickets = profileWithTickets?.tickets ?: emptyList()
-
+            combine(cardRepo.getAll(), remoteTickets) { cards, tickets ->
                 cards.map { ProfileListItem.Card(it) } +
                         tickets.map { ProfileListItem.Ticket(it) }
             }.collect { items ->
@@ -47,4 +51,20 @@ class ProfileViewModel(
         }
     }
 
+    private fun refreshTickets() {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null) }
+            try {
+                remoteTickets.value = ticketRepo.getMyTickets()
+                _state.update { it.copy(isLoading = false) }
+            } catch (e: Exception) {
+                _state.update { it.copy(isLoading = false, error = e.message) }
+            }
+        }
+    }
+
+    private fun logout() {
+        authRepo.logout()
+        _state.update { it.copy(loggedOut = true) }
+    }
 }

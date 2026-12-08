@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -40,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,13 +54,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.fontscaling.MathUtils.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.citytransport.data.entities.CardEntity
+import com.example.citytransport.screen.components.TicketPreviewCard
 import com.example.citytransport.screen.state.HomeState
 import com.example.citytransport.screen.state.intent.HomeIntent
+import com.example.citytransport.ui.theme.ShapeLarge
 import com.example.citytransport.ui.theme.cardGradients
 import com.example.citytransport.viewmodel.HomeViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -70,16 +73,23 @@ import kotlin.math.absoluteValue
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    onAddCard: () -> Unit,
+    onOpenTicket: (String) -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var isEditMode by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshBalance()
+        viewModel.refreshTicket()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-
         DeleteHint(visible = isEditMode)
 
         CarouselCard(
@@ -87,21 +97,41 @@ fun HomeScreen(
             viewModel = viewModel,
             isEditMode = isEditMode,
             onEnterEditMode = { isEditMode = true },
-            onExitEditMode = { isEditMode = false }
+            onExitEditMode = { isEditMode = false },
+            onAddCard = onAddCard
         )
 
+        state.activeTicket?.let { ticket ->
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Активний квиток",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            TicketPreviewCard(
+                ticket = ticket,
+                onClick = { onOpenTicket(ticket.id) },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
     }
 }
 
 @SuppressLint("RestrictedApi", "FrequentlyChangingValue", "AutoboxingStateValueProperty")
 @Composable
 fun CarouselCard(
-    viewModel: HomeViewModel, isEditMode: Boolean,
+    viewModel: HomeViewModel,
+    isEditMode: Boolean,
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
     state: HomeState,
+    onAddCard: () -> Unit
 ) {
-    val pagerState = rememberPagerState { if (state.canAddCard) state.cards.size + 1 else state.cards.size }
+    val pagerState = rememberPagerState {
+        if (state.canAddCard) state.cards.size + 1 else state.cards.size
+    }
+
     HorizontalPager(
         state = pagerState,
         key = { page -> state.cards.getOrNull(page)?.id ?: Int.MIN_VALUE },
@@ -110,8 +140,7 @@ fun CarouselCard(
         pageSpacing = 12.dp
     ) { page ->
         val pageOffset = (
-                (pagerState.currentPage - page) + pagerState
-                    .currentPageOffsetFraction
+                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                 ).absoluteValue
 
         val scale = lerp(0.88f, 1f, 1f - pageOffset)
@@ -122,7 +151,6 @@ fun CarouselCard(
         val threshold = with(LocalDensity.current) { 120.dp.toPx() }
 
         val shake = rememberInfiniteTransition(label = "shake")
-
         val angle by shake.animateFloat(
             initialValue = -1.5f,
             targetValue = 1.5f,
@@ -136,9 +164,9 @@ fun CarouselCard(
         val dragProgress = (-offsetY / threshold).coerceIn(0f, 1f)
 
         Card(
+            shape = ShapeLarge,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(1.dp))
                 .height(190.dp)
                 .graphicsLayer {
                     scaleX = scale
@@ -146,7 +174,6 @@ fun CarouselCard(
                     translationY = offsetY
                     alpha = lerp(0.6f, 1f, 1f - pageOffset) * (1f - dragProgress * 0.6f)
                     rotationZ = if (isEditMode && isCard) angle else 0f
-
                 }
                 .then(
                     if (isCard) Modifier.combinedClickable(
@@ -183,17 +210,17 @@ fun CarouselCard(
                     } else Modifier
                 )
         ) {
-            if (card != null) CardItem(card) else AddCardItem(viewModel)
+            if (card != null) CardItem(card, state.balance) else AddCardItem(onAddCard)
         }
     }
 }
 
 @Composable
-fun CardItem(card: CardEntity) {
+fun CardItem(card: CardEntity, balance: Double) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(1.dp))
+            .clip(ShapeLarge)
             .background(
                 Brush.horizontalGradient(
                     listOf(
@@ -216,9 +243,24 @@ fun CardItem(card: CardEntity) {
                 tint = Color.White
             )
         }
+
         Spacer(Modifier.weight(1f))
-        Text("**** **** **** ${card.number}", color = Color.White, fontSize = 18.sp)
+
+        Text(
+            text = "Баланс",
+            color = Color.White.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            text = "%.2f ₴".format(balance),
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
         Spacer(Modifier.height(8.dp))
+        Text("**** **** **** ${card.number}", color = Color.White, fontSize = 16.sp)
+        Spacer(Modifier.height(4.dp))
         Text("${card.month}/${card.year}", color = Color.White.copy(alpha = 0.8f))
     }
 }
@@ -252,52 +294,13 @@ fun DeleteHint(visible: Boolean) {
 }
 
 @Composable
-fun AddCardItem(viewModel: HomeViewModel) {
-
-    /*Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Button(
-            onClick = {
-                val gradient = cardGradients.random()
-                viewModel.handleIntent(
-                    HomeIntent.AddCard(
-                        CardEntity(
-                            number = (1000..9999).random(),
-                            cvv = (100..999).random(),
-                            month = (1..12).random(),
-                            year = (26..30).random(),
-                            colorStart = gradient.first.value.toLong(),
-                            colorEnd = gradient.second.value.toLong()
-                        )
-                    )
-                )
-            }
-        ) {
-            Text("Додати картку")
-        }
-    }*/
+fun AddCardItem(onAddClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(1.dp))
+            .clip(ShapeLarge)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable {
-                val gradient = cardGradients.random()
-                viewModel.handleIntent(
-                    HomeIntent.AddCard(
-                        CardEntity(
-                            number = (1000..9999).random(),
-                            cvv = (100..999).random(),
-                            month = (1..12).random(),
-                            year = (26..30).random(),
-                            colorStart = gradient.first.value.toLong(),
-                            colorEnd = gradient.second.value.toLong()
-                        )
-                    )
-                )
-            },
+            .clickable(onClick = onAddClick),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

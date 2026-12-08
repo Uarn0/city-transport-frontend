@@ -7,28 +7,34 @@ import com.example.citytransport.data.mapper.toDvo
 import com.example.citytransport.ktor.AuthApi
 import com.example.citytransport.ktor.TokenStorage
 
-
 class AuthRepository(
     private val api: AuthApi,
     private val tokenStorage: TokenStorage
 ) {
     suspend fun login(email: String, password: String): UserDvo {
         val response = api.login(LoginRequestDto(email, password))
-        tokenStorage.save(response.token)
-        return response.toDvo()
+        val user = response.toDvo()
+        tokenStorage.save(response.token, user, email, password)
+        return user
     }
-    suspend fun loginAsTestUser(): UserDvo {
-        val response = api.getTestToken()
-        tokenStorage.save(response.token)
-        return response.toDvo()
-    }
+
     suspend fun register(email: String, fullName: String, password: String): UserDvo {
         val response = api.register(RegisterRequestDto(email, fullName, password))
-        tokenStorage.save(response.token)
-        return response.toDvo()
+        val user = response.toDvo()
+        tokenStorage.save(response.token, user, email, password)
+        return user
     }
+    fun canAutoLogin(): Boolean =
+        tokenStorage.autoLoginAllowed() &&
+                tokenStorage.savedEmail().isNotBlank() &&
+                tokenStorage.savedPassword().isNotBlank()
 
-    fun logout() = tokenStorage.clear()
+    suspend fun loginWithSaved(): UserDvo =
+        login(tokenStorage.savedEmail(), tokenStorage.savedPassword())
+    fun savedEmail() = tokenStorage.savedEmail()
+    fun savedPassword() = tokenStorage.savedPassword()
 
+    fun currentUser(): UserDvo? = tokenStorage.currentUser()
+    fun logout() = tokenStorage.clearSession()
     fun isLoggedIn(): Boolean = tokenStorage.current() != null
 }

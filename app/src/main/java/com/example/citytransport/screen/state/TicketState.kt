@@ -1,5 +1,7 @@
 package com.example.citytransport.screen.state
 
+import com.example.citytransport.data.dvo.TariffDvo
+
 data class TicketOption(
     val id: String,
     val type: Int,
@@ -10,16 +12,14 @@ data class TicketOption(
     val isBonusTrip: Boolean = false
 )
 data class TicketState(
-    val profileId: Int = 1,
-    val options: List<TicketOption> = emptyList(),
-    val selectedOption: String? = null,
-    val tripsCount: Int = 0,
-    val bonusBalance: Int = 32
+    val tariffs: List<TariffDvo> = emptyList(),
+    val selectedTariffId: String? = null,
+    val ticketsCount: Int = 0,
+    val activeCount: Int = 0,
+    val totalSpent: Double = 0.0,
+    val bonusBalance: Int = 0,
+    val isLoading: Boolean = false,
+    val error: String? = null
 ) {
-    val tripsUntilBonus: Int get() = (TRIPS_FOR_BONUS - tripsCount).coerceAtLeast(0)
-    val bonusUnlocked: Boolean get() = tripsCount >= TRIPS_FOR_BONUS
-
-    companion object {
-        const val TRIPS_FOR_BONUS = 10
-    }
+    val selected: TariffDvo? get() = tariffs.find { it.id == selectedTariffId }
 }
